@@ -1,0 +1,177 @@
+{
+  "skills": [
+    {
+      "id": "ux-design",
+      "name": "UX Design",
+      "description": "User Experience Design - creating meaningful and relevant experiences for users",
+      "category": "Design",
+      "tags": ["user-flows", "information-architecture", "wireframes", "prototyping", "usability", "user-research"],
+      "file": "ux-design.md",
+      "keywords": [
+        "user experience",
+        "user flows",
+        "information architecture",
+        "IA",
+        "wireframes",
+        "prototyping",
+        "usability",
+        "user research",
+        "personas",
+        "journey mapping",
+        "interaction design"
+      ],
+      "related_skills": ["ui-design", "tailwind-ui", "copywriting", "accessibility"],
+      "competencies": [
+        "User Research & Analysis",
+        "Information Architecture",
+        "User Flows & Task Flows",
+        "Wireframing",
+        "Prototyping",
+        "Usability Principles",
+        "Interaction Design",
+        "Content Strategy",
+        "Responsive & Adaptive Design",
+        "Accessibility"
+      ],
+      "tools": [
+        "Figma",
+        "Sketch",
+        "Adobe XD",
+        "InVision",
+        "Axure",
+        "UserTesting",
+        "Optimal Workshop",
+        "Hotjar",
+        "Miro"
+      ],
+      "deliverables": [
+        "User personas",
+        "Journey maps",
+        "User flows",
+        "Wireframes",
+        "Prototypes",
+        "Usability test reports"
+      ]
+    },
+    {
+      "id": "ui-design",
+      "name": "UI Design",
+      "description": "User Interface Design - visual hierarchy, components, design tokens",
+      "category": "Design",
+      "tags": ["visual-design", "components", "design-tokens", "design-systems"],
+      "file": null,
+      "keywords": ["user interface", "visual design", "components", "design tokens", "design systems"],
+      "related_skills": ["ux-design", "tailwind-ui"]
+    },
+    {
+      "id": "tailwind-ui",
+      "name": "Tailwind CSS UI",
+      "description": "Implementation patterns using Tailwind CSS",
+      "category": "Development",
+      "tags": ["css", "tailwind", "frontend", "styling"],
+      "file": null,
+      "keywords": ["tailwind", "css", "utility-first", "styling", "frontend"],
+      "related_skills": ["ui-design", "ux-design"]
+    },
+    {
+      "id": "copywriting",
+      "name": "Copywriting",
+      "description": "Headlines, CTAs, microcopy",
+      "category": "Content",
+      "tags": ["writing", "content", "cta", "headlines"],
+      "file": null,
+      "keywords": ["copywriting", "headlines", "call-to-action", "microcopy", "content"],
+      "related_skills": ["ux-design", "landing-page-design"]
+    },
+    {
+      "id": "landing-page-design",
+      "name": "Landing Page Design",
+      "description": "Conversion patterns and CRO",
+      "category": "Design",
+      "tags": ["conversion", "cro", "marketing", "landing-pages"],
+      "file": null,
+      "keywords": ["landing page", "conversion", "CRO", "conversion rate optimization"],
+      "related_skills": ["ux-design", "copywriting", "seo"]
+    },
+    {
+      "id": "security-hardening",
+      "name": "Security Hardening",
+      "description": "Security best practices and hardening techniques",
+      "category": "Security",
+      "tags": ["security", "hardening", "infosec"],
+      "file": null,
+      "keywords": ["security", "hardening", "vulnerabilities", "penetration testing"],
+      "related_skills": ["gdpr-compliance"]
+    },
+    {
+      "id": "gdpr-compliance",
+      "name": "GDPR/Privacy Compliance",
+      "description": "Privacy compliance and GDPR requirements",
+      "category": "Compliance",
+      "tags": ["gdpr", "privacy", "compliance", "legal"],
+      "file": null,
+      "keywords": ["GDPR", "privacy", "compliance", "data protection"],
+      "related_skills": ["security-hardening"]
+    },
+    {
+      "id": "disaster-recovery",
+      "name": "Disaster Recovery",
+      "description": "Disaster recovery planning and implementation",
+      "category": "Operations",
+      "tags": ["disaster-recovery", "backup", "resilience"],
+      "file": null,
+      "keywords": ["disaster recovery", "backup", "resilience", "business continuity"],
+      "related_skills": []
+    },
+    {
+      "id": "integration-testing",
+      "name": "Integration Testing",
+      "description": "Integration testing strategies and implementation",
+      "category": "Testing",
+      "tags": ["testing", "integration", "qa"],
+      "file": null,
+      "keywords": ["integration testing", "testing", "QA", "quality assurance"],
+      "related_skills": ["performance-profiling"]
+    },
+    {
+      "id": "accessibility-audits",
+      "name": "Accessibility Audits",
+      "description": "Accessibility auditing and compliance",
+      "category": "Quality",
+      "tags": ["accessibility", "a11y", "wcag", "audit"],
+      "file": null,
+      "keywords": ["accessibility", "a11y", "WCAG", "audit", "compliance"],
+      "related_skills": ["ux-design"]
+    },
+    {
+      "id": "performance-profiling",
+      "name": "Performance Profiling",
+      "description": "Performance analysis and optimization",
+      "category": "Performance",
+      "tags": ["performance", "optimization", "profiling"],
+      "file": null,
+      "keywords": ["performance", "profiling", "optimization", "speed"],
+      "related_skills": []
+    },
+    {
+      "id": "seo",
+      "name": "SEO Optimization",
+      "description": "Search engine optimization strategies",
+      "category": "Marketing",
+      "tags": ["seo", "search", "optimization", "marketing"],
+      "file": null,
+      "keywords": ["SEO", "search engine optimization", "search", "ranking"],
+      "related_skills": ["landing-page-design", "growth-strategies"]
+    },
+    {
+      "id": "growth-strategies",
+      "name": "Growth Strategies",
+      "description": "Product growth and marketing strategies",
+      "category": "Marketing",
+      "tags": ["growth", "marketing", "strategy"],
+      "file": null,
+      "keywords": ["growth", "marketing", "strategy", "acquisition", "retention"],
+      "related_skills": ["seo", "landing-page-design"]
+    }
+  ]
+}
