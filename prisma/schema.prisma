@@ -1,0 +1,366 @@
+// DERP Mining Command Center — local MVP schema (SQLite).
+//
+// Conventions used throughout:
+//  * On-chain integer quantities (wei, token base units, token ids) are stored
+//    as decimal STRINGS. SQLite has no 128-bit integer and Prisma's Decimal is
+//    lossy here; strings keep values exact and are parsed to bigint in TS.
+//  * Fiat/derived numbers are Float — they are already estimates.
+//  * SQLite does not support Prisma enums, so enum-like columns are String and
+//    are validated by Zod unions in src/lib/schemas. The canonical value lists
+//    live in src/lib/domain/enums.ts.
+//  * Every derived or external value carries provenance: `source` (how we know
+//    it) and `confidence` (how much to trust it). Nothing is silently zeroed.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A wallet address involved in the operation. Exactly one row has
+/// role = "MAIN"; shadows/delegates/gas tanks are linked to it with the
+/// evidence that established the link.
+model WalletAccount {
+  id        String @id @default(cuid())
+  address   String // lowercase 0x address
+  /// MAIN | SHADOW | DELEGATE | GAS_TANK | OPERATOR | UNRELATED
+  role      String
+  label     String?
+  /// Address of the main wallet this one is linked to (null for MAIN).
+  linkedTo  String?
+  /// JSON array of evidence records that justified the link.
+  evidence  String @default("[]")
+  /// LOW | MEDIUM | HIGH
+  confidence String @default("LOW")
+  firstSeenAt DateTime?
+  lastSeenAt  DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([address, role])
+  @@index([address])
+}
+
+/// A contract discovered by following the wallet's activity. Classification is
+/// always evidence-backed: a contract is never labelled from its name alone.
+model Contract {
+  id            String  @id @default(cuid())
+  chainId       Int
+  address       String  // lowercase
+  name          String?
+  symbol        String?
+  /// See CONTRACT_PURPOSES in src/lib/domain/enums.ts
+  purpose       String  @default("UNKNOWN")
+  /// UNVERIFIED | VERIFIED | PARTIAL
+  verification  String  @default("UNVERIFIED")
+  /// BLOCKSCOUT | APESCAN | LOCAL_ABI | HEURISTIC | NONE
+  abiSource     String  @default("NONE")
+  abiJson       String? // verified ABI when we could fetch one
+  /// LOW | MEDIUM | HIGH
+  confidence    String  @default("LOW")
+  /// JSON array of { kind, detail, txHash?, url? } — why we think this.
+  evidence      String  @default("[]")
+  explorerUrl   String?
+  /// Set true when the user pins/corrects the classification by hand.
+  userConfirmed Boolean @default(false)
+  interactionCount Int  @default(0)
+  lastCheckedAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([chainId, address])
+  @@index([purpose])
+}
+
+/// A raw transaction. Never mutated by classification — corrections live in
+/// TxClassification so the raw record stays a faithful copy of chain data.
+model Transaction {
+  id             String   @id @default(cuid())
+  chainId        Int
+  hash           String
+  blockNumber    BigInt
+  timestamp      DateTime
+  fromAddress    String
+  toAddress      String?
+  /// Which of our accounts this belongs to: MAIN | SHADOW | DELEGATE | ...
+  actorRole      String   @default("MAIN")
+  methodId       String?  // 0x-prefixed 4-byte selector
+  methodName     String?  // decoded name when an ABI was available
+  valueWei       String   @default("0")
+  gasUsed        String   @default("0")
+  gasPriceWei    String   @default("0")
+  /// gasUsed * effectiveGasPrice, in the chain's native token base units.
+  gasCostWei     String   @default("0")
+  /// ETH on Robinhood Chain, APE on ApeChain.
+  gasTokenSymbol String   @default("ETH")
+  success        Boolean  @default(true)
+  /// Native-token price in USD at `timestamp`, when a historical price was
+  /// actually resolved. NULL means unknown — it is NOT treated as zero.
+  gasPriceUsdAtTime Float?
+  /// Decoded logs, as JSON, for the classifier and the UI to explain itself.
+  decodedJson    String   @default("[]")
+  rawJson        String   @default("{}")
+  createdAt      DateTime @default(now())
+
+  transfers      TokenTransfer[]
+  classification TxClassification?
+  costComponents NftCostComponent[]
+
+  @@unique([chainId, hash])
+  @@index([timestamp])
+  @@index([chainId, fromAddress])
+}
+
+/// ERC-20 / ERC-721 / ERC-1155 movement inside a transaction.
+model TokenTransfer {
+  id            String @id @default(cuid())
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  chainId       Int
+  /// ERC20 | ERC721 | ERC1155 | NATIVE
+  standard      String
+  tokenAddress  String
+  tokenSymbol   String?
+  tokenDecimals Int?
+  tokenId       String?
+  fromAddress   String
+  toAddress     String
+  /// Base units, exact, as a decimal string.
+  amountRaw     String @default("0")
+  logIndex      Int    @default(0)
+
+  @@index([transactionId])
+  @@index([tokenAddress])
+  @@index([tokenId])
+}
+
+/// The classifier's verdict for a transaction. `manualCategory` lets the user
+/// correct a call without touching the underlying Transaction row.
+model TxClassification {
+  id             String @id @default(cuid())
+  transactionId  String @unique
+  transaction    Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  /// See TX_CATEGORIES in src/lib/domain/enums.ts
+  category       String
+  /// LOW | MEDIUM | HIGH
+  confidence     String @default("LOW")
+  /// Human-readable justification — shown in the UI on every row.
+  explanation    String @default("")
+  /// JSON array of the specific signals that fired.
+  signals        String @default("[]")
+  /// User override. When set, this wins over `category` everywhere.
+  manualCategory String?
+  manualNote     String?
+  manualSetAt    DateTime?
+  classifierVersion String @default("1")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([category])
+}
+
+/// One of the nine NFTs, tracked by token id ACROSS chains so a MineBoy that
+/// bridges to a PitBoy stays a single asset rather than becoming a sale plus a
+/// new purchase.
+model NftAsset {
+  id             String @id @default(cuid())
+  /// Stable identity across bridges: the collection family + token id.
+  family         String @default("MINEBOY_PITBOY")
+  tokenId        String
+  /// Where it currently sits: 4663 (Robinhood) or 33139 (ApeChain).
+  currentChainId Int
+  currentContract String?
+  displayName    String?
+  /// True for ShadowBoy #2732 — the panel anchor.
+  isAnchor       Boolean @default(false)
+  /// Is this seat activated on the panel?
+  activated      Boolean @default(false)
+  /// Is the activated seat currently clocked in and mining?
+  mining         Boolean @default(false)
+  acquiredAt     DateTime?
+  acquiredTxHash String?
+  disposedAt     DateTime?
+  disposedTxHash String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  costComponents NftCostComponent[]
+
+  @@unique([family, tokenId])
+  @@index([isAnchor])
+}
+
+/// A single attributable cost line for an NFT. Summing these gives the true
+/// acquisition cost basis: price + royalty + marketplace fee + gas + bridge +
+/// activation. Bulk purchases produce one component per NFT via an allocation
+/// rule recorded in `allocationMethod`.
+model NftCostComponent {
+  id            String @id @default(cuid())
+  nftId         String
+  nft           NftAsset @relation(fields: [nftId], references: [id], onDelete: Cascade)
+  transactionId String?
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  /// PURCHASE_PRICE | MARKETPLACE_FEE | CREATOR_ROYALTY | GAS | BRIDGE_FEE |
+  /// ACTIVATION_FEE | SETUP_COST | ADJUSTMENT
+  kind          String
+  chainId       Int
+  /// Base units of the currency actually paid.
+  amountRaw     String @default("0")
+  currencySymbol String @default("ETH")
+  currencyDecimals Int  @default(18)
+  /// Historical fiat value at the time of payment. NULL = price unavailable.
+  usdAtTime     Float?
+  gbpAtTime     Float?
+  /// EQUAL | BY_RARITY | BY_TOKEN_PRICE | MANUAL — how a bulk buy was split.
+  allocationMethod String @default("EQUAL")
+  /// Fraction of the parent transaction's total assigned to this NFT (0..1).
+  allocationShare Float @default(1)
+  /// ONCHAIN | DASHBOARD | ESTIMATED | USER
+  source        String @default("ONCHAIN")
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([nftId])
+  @@index([kind])
+}
+
+/// Manual dashboard snapshot. Ticks, H/s and next-print counters are browser
+/// state that cannot be reconstructed from chain history, so the user records
+/// them here and the app differences consecutive snapshots.
+model DashboardSnapshot {
+  id                   String   @id @default(cuid())
+  takenAt              DateTime
+  ownedMiners          Int
+  activatedMiners      Int
+  miningMiners         Int
+  panelCapacity        Int
+  anchorTokenId        String?
+  totalTicks           BigInt
+  hashRate             Float
+  nextPrintDisplay     Float?
+  totalShifts          Int
+  /// Pending/unprinted DERP in base units when the dashboard shows it.
+  pendingDerpRaw       String?
+  /// Remaining mine balances, base units.
+  pitBoyMineRemaining  String?
+  pitBoyMinePercent    Float?
+  stonkBrokerMineRemaining String?
+  stonkBrokerMinePercent   Float?
+  shadowSummoned       Boolean @default(false)
+  seatsHired           Boolean @default(false)
+  miningFeesSet        Boolean @default(false)
+  gasTankReady         Boolean @default(false)
+  autoMode             Boolean @default(false)
+  notes                String?
+  /// DASHBOARD | USER | ONCHAIN
+  source               String  @default("DASHBOARD")
+  createdAt            DateTime @default(now())
+
+  @@index([takenAt])
+}
+
+/// A price reading from one provider at one time. Multiple providers are
+/// stored so the UI can surface disagreement rather than picking silently.
+model PriceObservation {
+  id         String   @id @default(cuid())
+  /// DERP | ETH | APE | GBP | PITBOYS_FLOOR
+  asset      String
+  quote      String   @default("USD")
+  price      Float
+  /// UNISWAP_ONCHAIN | GECKOTERMINAL | COINGECKO | RESERVOIR | OPENSEA |
+  /// FX_API | MANUAL
+  source     String
+  observedAt DateTime
+  /// LOW | MEDIUM | HIGH
+  confidence String   @default("MEDIUM")
+  /// Extra context: pool address, liquidity, 24h volume, etc.
+  metaJson   String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([asset, observedAt])
+  @@unique([asset, quote, source, observedAt])
+}
+
+/// User-supplied value that takes precedence when a provider is unavailable.
+/// Existence of an override is surfaced in the UI so it is never mistaken for
+/// live market data.
+model ManualOverride {
+  id        String   @id @default(cuid())
+  /// e.g. "price:DERP:USD", "floor:PITBOYS", "activationCost:ETH"
+  key       String   @unique
+  valueJson String
+  reason    String?
+  setAt     DateTime @default(now())
+  expiresAt DateTime?
+}
+
+/// Key/value settings: electricity inputs, scenario assumptions, allocation
+/// method, display currency.
+model Setting {
+  key       String   @id
+  valueJson String
+  updatedAt DateTime @updatedAt
+}
+
+/// One ingestion pass over one chain. Gives the UI a "last successful update"
+/// and lets refreshes resume rather than refetching everything.
+model IngestRun {
+  id           String   @id @default(cuid())
+  chainId      Int
+  /// RUNNING | SUCCESS | PARTIAL | FAILED
+  status       String   @default("RUNNING")
+  startedAt    DateTime @default(now())
+  finishedAt   DateTime?
+  /// Highest block ingested — the resume cursor.
+  cursorBlock  BigInt?
+  txCount      Int      @default(0)
+  transferCount Int     @default(0)
+  contractCount Int     @default(0)
+  /// JSON array of non-fatal problems (rate limits, decode failures).
+  warningsJson String   @default("[]")
+  errorMessage String?
+
+  @@index([chainId, startedAt])
+}
+
+/// An explicit, surfaced gap in the data. The app warns rather than fabricates.
+model DataQualityIssue {
+  id         String   @id @default(cuid())
+  /// See DATA_QUALITY_CODES in src/lib/domain/enums.ts
+  code       String
+  /// INFO | WARNING | CRITICAL
+  severity   String   @default("WARNING")
+  message    String
+  contextJson String  @default("{}")
+  detectedAt DateTime @default(now())
+  resolvedAt DateTime?
+
+  @@index([code])
+  @@unique([code, message])
+}
+
+/// A recorded DERP sale/swap, used for realized-profit accounting.
+model DerpDisposal {
+  id            String   @id @default(cuid())
+  transactionId String?
+  occurredAt    DateTime
+  /// DERP base units sold.
+  amountRaw     String
+  /// Proceeds in the received token's base units.
+  proceedsRaw   String   @default("0")
+  proceedsSymbol String  @default("ETH")
+  proceedsUsd   Float?
+  proceedsGbp   Float?
+  /// Swap fee + gas, USD, when resolvable.
+  feesUsd       Float?
+  /// ONCHAIN | USER
+  source        String   @default("ONCHAIN")
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([occurredAt])
+}

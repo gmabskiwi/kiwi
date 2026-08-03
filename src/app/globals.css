@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+/*
+ * Dark mining-terminal aesthetic: near-black slate, amber "ore" accent,
+ * monospaced numerics. Original styling — no StonkPit assets or branding.
+ */
+@theme {
+  --color-terminal-950: #06080b;
+  --color-terminal-900: #0b0f14;
+  --color-terminal-850: #0f151c;
+  --color-terminal-800: #141c26;
+  --color-terminal-700: #1e2936;
+  --color-terminal-600: #2b3a4a;
+  --color-terminal-500: #47596b;
+  --color-terminal-400: #6b8299;
+  --color-terminal-300: #9db2c6;
+  --color-terminal-200: #c8d6e2;
+  --color-terminal-100: #e8eff5;
+
+  --color-ore-500: #f5a524;
+  --color-ore-400: #ffb84d;
+  --color-ore-600: #c47f12;
+
+  --color-good-500: #2fbf71;
+  --color-warn-500: #e8a13a;
+  --color-bad-500: #e5484d;
+  --color-info-500: #4a9eff;
+
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: var(--color-terminal-950);
+  color: var(--color-terminal-200);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+}
+
+/* Numeric columns line up when they are tabular. */
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-terminal-900);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-terminal-700);
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-terminal-600);
+}
+
+/* Subtle scanline texture, evoking a terminal without imitating any brand. */
+.terminal-grid {
+  background-image:
+    linear-gradient(rgba(107, 130, 153, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(107, 130, 153, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
